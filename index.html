@@ -138,13 +138,19 @@
       transform: scale(0.97);
     }
 
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
     .btn-primary {
       background: var(--primary);
       color: #fff;
       width: 100%;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       background: var(--primary-hover);
     }
 
@@ -153,7 +159,7 @@
       color: #fff;
     }
 
-    .btn-success:hover {
+    .btn-success:hover:not(:disabled) {
       background: var(--success-hover);
     }
 
@@ -162,7 +168,7 @@
       color: var(--secondary);
     }
 
-    .btn-outline:hover {
+    .btn-outline:hover:not(:disabled) {
       background: #e9dfd1;
     }
 
@@ -245,7 +251,13 @@
       font-size: 3.2rem;
       font-weight: 800;
       color: var(--primary);
-      margin: 10px 0 18px;
+      margin: 10px 0 6px;
+    }
+
+    .remain-hint {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 16px;
     }
 
     .result-list {
@@ -805,7 +817,7 @@ B612
         </label>
       </div>
 
-      <button class="btn-primary" onclick="startGame()">開始抽題遊戲</button>
+      <button class="btn-primary" onclick="startNewGame()">開始抽題遊戲</button>
     </div>
 
     <!-- 2. 遊戲畫面 -->
@@ -817,28 +829,33 @@ B612
       </div>
 
       <div class="word-card" onclick="nextWord(false)" title="點按也可以直接進下一題">
-        <div class="word-label">目前題目（點按卡片可跳下一題）</div>
+        <div class="word-label" id="roundLabel">第 1 回合（點按卡片可跳下一題）</div>
         <div class="word-text" id="currentWord">準備中...</div>
       </div>
 
       <div class="action-grid">
-        <button class="btn-success" onclick="nextWord(true)">✅ 答對 (+1)</button>
-        <button class="btn-outline" onclick="nextWord(false)">⏭️ 跳過 / 下一題</button>
+        <button class="btn-success" onclick="nextWord(true)">答對 (+1)</button>
+        <button class="btn-outline" onclick="nextWord(false)">跳過 / 下一題</button>
       </div>
 
       <div class="sub-actions">
-        <button class="btn-outline" id="pauseBtn" onclick="togglePause()">⏸️ 暫停計時</button>
-        <button class="btn-outline" onclick="endGame()">🏁 提前結算</button>
+        <button class="btn-outline" id="pauseBtn" onclick="togglePause()">暫停計時</button>
+        <button class="btn-outline" onclick="endGame()">提前結算</button>
       </div>
     </div>
 
     <!-- 3. 結算畫面 -->
     <div id="resultView" class="section">
-      <h2>🎉 回合結束！</h2>
+      <h2 id="resultTitle">第 1 回合結束</h2>
       <div class="final-score"><span id="finalScore">0</span> 分</div>
+      <div class="remain-hint" id="resultRemainHint"></div>
       <div class="result-list" id="resultList"></div>
+
       <div class="action-grid">
-        <button class="btn-primary" onclick="startGame()">再玩一局</button>
+        <button class="btn-primary" id="nextRoundBtn" onclick="startNextRound()">下一回合</button>
+        <button class="btn-outline" onclick="startNewGame()">再玩一次</button>
+      </div>
+      <div class="sub-actions">
         <button class="btn-outline" onclick="backToSetup()">修改詞庫</button>
       </div>
     </div>
@@ -847,6 +864,7 @@ B612
   <script>
     let deck = [];
     let currentIndex = 0;
+    let roundNumber = 1;
     let score = 0;
     let timeLeft = 90;
     let timerId = null;
@@ -937,26 +955,45 @@ B612
       document.getElementById(viewId).classList.add("active");
     }
 
-    function startGame() {
+    // 全新遊戲（重置題庫與回合，從 0 開始）
+    function startNewGame() {
       const words = parseWords();
       if (words.length === 0) {
         alert("請至少輸入 1 個詞彙！");
         return;
       }
 
+      deck = shuffle(words);
+      currentIndex = 0;
+      roundNumber = 1;
+      launchRound();
+    }
+
+    // 下一回合（延續尚未抽過的題庫，不重複）
+    function startNextRound() {
+      if (currentIndex >= deck.length) {
+        alert("所有題目都已經抽完了，請點「再玩一次」重新洗牌！");
+        return;
+      }
+
+      roundNumber++;
+      launchRound();
+    }
+
+    // 啟動單一回合的計時與畫面
+    function launchRound() {
       unlockAudio();
 
       const duration = parseInt(timeInput.value, 10);
       timeLeft = isNaN(duration) || duration < 10 ? 60 : duration;
 
-      deck = shuffle(words);
-      currentIndex = 0;
       score = 0;
       history = [];
       isPaused = false;
 
-      document.getElementById("pauseBtn").textContent = "⏸️ 暫停計時";
+      document.getElementById("pauseBtn").textContent = "暫停計時";
       document.getElementById("scoreDisplay").textContent = score;
+      document.getElementById("roundLabel").textContent = `第 ${roundNumber} 回合（點按卡片可跳下一題）`;
       updateTimerDisplay();
       showCurrentWord();
 
@@ -1016,12 +1053,26 @@ B612
 
     function togglePause() {
       isPaused = !isPaused;
-      document.getElementById("pauseBtn").textContent = isPaused ? "▶️ 繼續計時" : "⏸️ 暫停計時";
+      document.getElementById("pauseBtn").textContent = isPaused ? "繼續計時" : "暫停計時";
     }
 
     function endGame() {
       clearInterval(timerId);
+      const remaining = deck.length - currentIndex;
+
+      document.getElementById("resultTitle").textContent = `第 ${roundNumber} 回合結束`;
       document.getElementById("finalScore").textContent = score;
+
+      const nextRoundBtn = document.getElementById("nextRoundBtn");
+      const remainHint = document.getElementById("resultRemainHint");
+
+      if (remaining > 0) {
+        nextRoundBtn.disabled = false;
+        remainHint.textContent = `題庫還剩下 ${remaining} 題未抽`;
+      } else {
+        nextRoundBtn.disabled = true;
+        remainHint.textContent = "題庫已全部抽完，請點「再玩一次」重新開始";
+      }
 
       const listEl = document.getElementById("resultList");
       if (history.length === 0) {
