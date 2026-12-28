@@ -79,6 +79,22 @@
       margin-bottom: 8px;
     }
 
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
     textarea, input[type="number"] {
       width: 100%;
       border: 1.5px solid var(--border);
@@ -730,7 +746,6 @@ B612
 活一天
 靜止的瑪麗亞
 金粉
-逢山遇鬼
 皮囊
 洋蔥
 極樂
@@ -783,6 +798,13 @@ B612
         <input type="number" id="timeInput" value="90" min="10" max="600" />
       </div>
 
+      <div class="field">
+        <label class="checkbox-row">
+          <input type="checkbox" id="soundToggle" checked />
+          開啟倒數與時間到音效提醒
+        </label>
+      </div>
+
       <button class="btn-primary" onclick="startGame()">開始抽題遊戲</button>
     </div>
 
@@ -830,10 +852,61 @@ B612
     let timerId = null;
     let isPaused = false;
     let history = [];
+    let audioCtx = null;
 
     const wordInput = document.getElementById("wordInput");
     const wordCountHint = document.getElementById("wordCountHint");
     const timeInput = document.getElementById("timeInput");
+    const soundToggle = document.getElementById("soundToggle");
+
+    // 初始化／解鎖瀏覽器音效（避免手機瀏覽器封鎖自動播放）
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    // 播放單音
+    function playTone(freq, startTime, duration, volume = 0.25, type = "sine") {
+      if (!audioCtx || !soundToggle.checked) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.02);
+    }
+
+    // 最後 5 秒短提示音
+    function playTickSound() {
+      if (!audioCtx || !soundToggle.checked) return;
+      const now = audioCtx.currentTime;
+      playTone(880, now, 0.12, 0.18, "triangle");
+    }
+
+    // 時間到提醒音（叮-叮-咚）
+    function playTimeUpSound() {
+      if (!audioCtx || !soundToggle.checked) return;
+      const now = audioCtx.currentTime;
+      playTone(659.25, now, 0.18, 0.28, "triangle");        // E5
+      playTone(783.99, now + 0.2, 0.18, 0.28, "triangle");  // G5
+      playTone(1046.5, now + 0.4, 0.45, 0.32, "sine");      // C6
+    }
 
     // 即時更新詞彙數量提示
     function updateWordCount() {
@@ -871,6 +944,8 @@ B612
         return;
       }
 
+      unlockAudio();
+
       const duration = parseInt(timeInput.value, 10);
       timeLeft = isNaN(duration) || duration < 10 ? 60 : duration;
 
@@ -892,7 +967,13 @@ B612
         if (!isPaused) {
           timeLeft--;
           updateTimerDisplay();
+
+          if (timeLeft > 0 && timeLeft <= 5) {
+            playTickSound();
+          }
+
           if (timeLeft <= 0) {
+            playTimeUpSound();
             endGame();
           }
         }
