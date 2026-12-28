@@ -817,14 +817,14 @@ B612
         </label>
       </div>
 
-      <button class="btn-primary" onclick="startNewGame()">開始抽題遊戲</button>
+      <button class="btn-primary" onclick="startNewGame()">🎲 開始抽題遊戲</button>
     </div>
 
     <!-- 2. 遊戲畫面 -->
     <div id="gameView" class="section">
       <div class="stats-bar">
         <div>分數：<span id="scoreDisplay">0</span></div>
-        <div class="timer" id="timerDisplay">90s</div>
+        <div class="timer" id="timerDisplay">60s</div>
         <div>剩餘：<span id="remainDisplay">0</span></div>
       </div>
 
@@ -852,11 +852,11 @@ B612
       <div class="result-list" id="resultList"></div>
 
       <div class="action-grid">
-        <button class="btn-primary" id="nextRoundBtn" onclick="startNextRound()">下一回合</button>
-        <button class="btn-outline" onclick="startNewGame()">再玩一次</button>
+        <button class="btn-primary" id="nextRoundBtn" onclick="startNextRound()">▶️ 下一回合</button>
+        <button class="btn-outline" onclick="startNewGame()">🔄 再玩一次</button>
       </div>
       <div class="sub-actions">
-        <button class="btn-outline" onclick="backToSetup()">修改詞庫</button>
+        <button class="btn-outline" onclick="backToSetup()">✏️ 修改詞庫</button>
       </div>
     </div>
   </div>
@@ -866,7 +866,7 @@ B612
     let currentIndex = 0;
     let roundNumber = 1;
     let score = 0;
-    let timeLeft = 90;
+    let timeLeft = 60;
     let timerId = null;
     let isPaused = false;
     let history = [];
@@ -972,7 +972,7 @@ B612
     // 下一回合（延續尚未抽過的題庫，不重複）
     function startNextRound() {
       if (currentIndex >= deck.length) {
-        alert("所有題目都已經抽完了，請點「再玩一次」重新洗牌！");
+        alert("所有題目都已經抽完了，請點「🔄 再玩一次」重新洗牌！");
         return;
       }
 
@@ -991,7 +991,7 @@ B612
       history = [];
       isPaused = false;
 
-      document.getElementById("pauseBtn").textContent = "暫停計時";
+      document.getElementById("pauseBtn").textContent = "⏸️ 暫停計時";
       document.getElementById("scoreDisplay").textContent = score;
       document.getElementById("roundLabel").textContent = `第 ${roundNumber} 回合（點按卡片可跳下一題）`;
       updateTimerDisplay();
@@ -1053,7 +1053,7 @@ B612
 
     function togglePause() {
       isPaused = !isPaused;
-      document.getElementById("pauseBtn").textContent = isPaused ? "繼續計時" : "暫停計時";
+      document.getElementById("pauseBtn").textContent = isPaused ? "▶️ 繼續計時" : "⏸️ 暫停計時";
     }
 
     function endGame() {
